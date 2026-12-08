@@ -74,6 +74,10 @@ private inline fun <T> suspendRunCatching(block: () -> T): Result<T> =
         Result.failure(e)
     }
 
+private fun Throwable.toUiText(): UiText =
+    if (this is IOException) UiText(R.string.error_network)
+    else UiText(R.string.error_generic, listOf(message.orEmpty()))
+
 @OptIn(FlowPreview::class)
 class YouBikeViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
@@ -139,17 +143,7 @@ class YouBikeViewModel(
                 .collectLatest { favs ->
                     if (favs.isEmpty()) return@collectLatest
                     suspendRunCatching { fetchVehicleData(favs) }
-                        .onSuccess { data ->
-                            availability.update { it + data }
-                            _uiState.update { if (it.isSearching) it else it.copy(errorMessage = null) }
-                        }
-                        .onFailure {
-                            _uiState.update { state ->
-                                state.copy(
-                                    errorMessage = UiText(R.string.error_update_failed)
-                                )
-                            }
-                        }
+                        .onSuccess { data -> availability.update { it + data } }
                 }
         }
     }
@@ -207,6 +201,8 @@ class YouBikeViewModel(
                 val favoriteIds =
                     userPreferencesRepository.favoriteStations.first().map { it.stationNo }.toSet()
                 fetchParkingInfoForSearch(stationsToQuery, favoriteIds)
+            }.onFailure { e ->
+                _uiState.update { it.copy(isLoading = false, errorMessage = e.toUiText()) }
             }
         }
     }
@@ -237,7 +233,6 @@ class YouBikeViewModel(
                 _uiState.update {
                     updateState(results).copy(
                         isRefreshing = false,
-                        toastMessage = UiText(R.string.refresh_success),
                         errorMessage = null
                     )
                 }
@@ -279,8 +274,7 @@ class YouBikeViewModel(
                     _uiState.update {
                         it.copy(
                             isRefreshing = false,
-                            errorMessage = null,
-                            toastMessage = UiText(R.string.refresh_success)
+                            errorMessage = null
                         )
                     }
                 }
@@ -311,6 +305,7 @@ class YouBikeViewModel(
                 searchResults = emptyList(),
                 isSearching = false,
                 isLoading = false,
+                errorMessage = null,
                 currentQuery = ""
             )
         }
