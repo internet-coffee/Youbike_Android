@@ -1,5 +1,6 @@
 package feature.stations
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,7 +125,8 @@ private class StationResultProvider : PreviewParameterProvider<StationResult> {
     )
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun StationResultItemPreview(
     @PreviewParameter(StationResultProvider::class) result: StationResult

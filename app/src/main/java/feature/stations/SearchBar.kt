@@ -1,5 +1,6 @@
 package feature.stations
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -67,7 +68,8 @@ fun MySearchBar(
     )
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun SearchBarPreview() {
     YoubikeTheme {
