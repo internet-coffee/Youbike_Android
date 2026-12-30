@@ -29,7 +29,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import com.android.youbike.R
-import com.android.youbike.ui.theme.FavoriteRed
 import com.android.youbike.ui.theme.YoubikeTheme
 import data.StationInfo
 
@@ -88,7 +87,7 @@ fun StationResultItem(
                     contentDescription = stringResource(
                         if (result.isFavorite) R.string.favorite_remove_desc else R.string.favorite_add_desc
                     ),
-                    tint = if (result.isFavorite) FavoriteRed else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (result.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

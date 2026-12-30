@@ -58,6 +58,7 @@ fun MainScreen(
     }
 
     BackHandler(enabled = uiState.isSearching) {
+        focusManager.clearFocus()
         viewModel.clearSearchResults()
         query = ""
     }

@@ -107,7 +107,8 @@ class YouBikeViewModel(
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as Application
+                val app =
+                    this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as Application
                 YouBikeViewModel(
                     userPreferencesRepository = UserPreferencesRepository(app),
                     api = YouBikeApi.retrofitService
@@ -143,7 +144,6 @@ class YouBikeViewModel(
                 .collectLatest { favs ->
                     if (favs.isEmpty()) return@collectLatest
                     suspendRunCatching { fetchVehicleData(favs) }
-                        .onSuccess { data -> availability.update { it + data } }
                 }
         }
     }
@@ -173,12 +173,14 @@ class YouBikeViewModel(
 
     fun triggerManualRefresh() {
         val currentState = _uiState.value
-        if (!currentState.isRefreshing && !currentState.isLoading) {
-            if (currentState.isSearching) {
-                refreshSearchResults(currentState.currentQuery)
+        if (currentState.isSearching) {
+            if (allStationsCache == null) {
+                searchStations(currentState.currentQuery)
             } else {
-                refreshFavoriteStations()
+                refreshSearchResults(currentState.currentQuery)
             }
+        } else {
+            refreshFavoriteStations()
         }
     }
 
@@ -202,7 +204,13 @@ class YouBikeViewModel(
                     userPreferencesRepository.favoriteStations.first().map { it.stationNo }.toSet()
                 fetchParkingInfoForSearch(stationsToQuery, favoriteIds)
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.toUiText()) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        searchResults = emptyList(),
+                        errorMessage = e.toUiText()
+                    )
+                }
             }
         }
     }
@@ -223,15 +231,15 @@ class YouBikeViewModel(
 
     private suspend fun performRefreshAction(
         fetchStations: suspend () -> List<StationInfo>,
-        updateState: (List<StationResult>) -> YouBikeUiState
+        updateState: (YouBikeUiState, List<StationResult>) -> YouBikeUiState
     ) {
         _uiState.update { it.copy(isRefreshing = true) }
         suspendRunCatching {
             val stations = fetchStations()
             if (stations.isNotEmpty()) {
                 val results = aggregateStationData(stations)
-                _uiState.update {
-                    updateState(results).copy(
+                _uiState.update { state ->
+                    updateState(state, results).copy(
                         isRefreshing = false,
                         errorMessage = null
                     )
@@ -268,9 +276,7 @@ class YouBikeViewModel(
 
             _uiState.update { it.copy(isRefreshing = true) }
             suspendRunCatching { fetchVehicleData(favorites) }
-                .onSuccess { data ->
-                    // 收藏清單由 init 內的 combine 自動更新
-                    availability.update { it + data }
+                .onSuccess {
                     _uiState.update {
                         it.copy(
                             isRefreshing = false,
@@ -292,8 +298,8 @@ class YouBikeViewModel(
     fun refreshSearchResults(query: String) {
         viewModelScope.launch {
             performRefreshAction(
-                fetchStations = { filterStations(query) },
-                updateState = { results -> _uiState.value.copy(searchResults = results) }
+                fetchStations = { withContext(defaultDispatcher) { filterStations(query) } },
+                updateState = { state, results -> state.copy(searchResults = results) }
             )
         }
     }
@@ -333,6 +339,7 @@ class YouBikeViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = false,
+                    searchResults = emptyList(),
                     errorMessage = UiText(R.string.search_failed)
                 )
             }
@@ -357,5 +364,6 @@ class YouBikeViewModel(
             }
 
             results.flatMap { it.retVal.data }.associateBy { it.stationNo }
+                .also { data -> availability.update { it + data } }
         }
 }
